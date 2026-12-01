@@ -278,7 +278,7 @@ met one behind a blocker.
 ## 🔗 Adjacent Repositories
 
 - [themains/bad_domains](https://github.com/themains/bad_domains) — Exposure to Malicious Websites
-- [themains/gov_privacy](https://github.com/themains/gov_privacy) — How common are third-party cookies, trackers, key loggers, etc. on government websites?
 - [themains/pwned_survey](https://github.com/themains/pwned_survey) — How Often Are Americans' Accounts Breached?
+- [themains/gov_privacy](https://github.com/themains/gov_privacy) — How common are third-party cookies, trackers, key loggers, etc. on government websites?
 - [themains/adult](https://github.com/themains/adult) — Consumption of Pornography Online Using Passively Observed Browsing Data
 - [themains/domain_knowledge](https://github.com/themains/domain_knowledge) — Domain Knowledge: Learning with pydomains
