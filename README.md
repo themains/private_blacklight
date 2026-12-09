@@ -285,4 +285,6 @@ met one behind a blocker.
 - [themains/adult](https://github.com/themains/adult) — Consumption of Pornography Online Using Passively Observed Browsing Data
 - [themains/domain_knowledge](https://github.com/themains/domain_knowledge) — Domain Knowledge: Learning with pydomains
 
+_Powered by [Adjacent](https://github.com/gojiplus/adjacent)_
+
 <!-- adjacent:end -->
