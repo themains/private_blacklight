@@ -275,6 +275,8 @@ met one behind a blocker.
 - [WhoTracksMe](https://whotracks.me/), used for external comparison only; no
   manuscript estimate depends on it
 
+<!-- adjacent:start -->
+
 ## 🔗 Adjacent Repositories
 
 - [themains/bad_domains](https://github.com/themains/bad_domains) — Exposure to Malicious Websites
@@ -282,3 +284,5 @@ met one behind a blocker.
 - [themains/gov_privacy](https://github.com/themains/gov_privacy) — How common are third-party cookies, trackers, key loggers, etc. on government websites?
 - [themains/adult](https://github.com/themains/adult) — Consumption of Pornography Online Using Passively Observed Browsing Data
 - [themains/domain_knowledge](https://github.com/themains/domain_knowledge) — Domain Knowledge: Learning with pydomains
+
+<!-- adjacent:end -->
