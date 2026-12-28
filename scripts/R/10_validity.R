@@ -1089,6 +1089,7 @@ emit_validity <- function(bl, person, visits, third_parties) {
     # Per-panelist scan coverage. The text reports this distribution to argue
     # the pooled coverage figure is not hiding panelists with almost none.
     cv <- as.data.frame(rates)$coverage
+    num("CovAdRatio", covered_ad_ratio(rates, person), "%.2f")
     num("CovMean",   100 * mean(cv))
     num("CovMedian", 100 * median(cv))
     num("CovSD",     100 * sd(cv))
@@ -1118,6 +1119,16 @@ emit_validity <- function(bl, person, visits, third_parties) {
 # fall behind the corpus again.
 IMPL_MEASURES <- c("ddg_join_ads", "third_party_cookies")
 SCENARIOS <- c("zero", "mean", "ha_mean", "hawb_mean")
+
+# Holding each person's ad count fixed, divide by scanned visits alone.
+# Keep the same panelists and give each the same weight under both denominators.
+covered_ad_ratio <- function(rates, person) {
+    age <- person$agegroup_lab[match(rates$caseid, person$caseid)]
+    keep <- age %in% c(OLD_GROUP, YOUNG_GROUP)
+    stopifnot(all(rates$coverage[keep] > 0))
+    rate <- rates$ddg_join_ads_zero[keep] / rates$coverage[keep]
+    mean(rate[age[keep] == OLD_GROUP]) / mean(rate[age[keep] == YOUNG_GROUP])
+}
 
 build_user_scenario_rates <- function(visits, bl, person) {
     f <- coverage_frame(visits, bl)
