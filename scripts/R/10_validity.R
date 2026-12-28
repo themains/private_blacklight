@@ -928,18 +928,18 @@ build_coverage_bounds <- function(visits, bl, person, table_path, figure_path) {
             nrow = length(keys)), stringsAsFactors = FALSE))
     write_tex(out, table_path)
 
-    # Each bar is how far the estimate can move under one class of assumption.
-    # The published number sits at the left end of the widest bar: measurement
-    # narrows the range and raises its floor.
+    # The binary measures have a visit-weighted 90th percentile of zero.
+    # Their zero-to-p90 bars vanish and omit the mean fill shown in the table.
+    counts <- which(keys %in% BL_COUNT_CARDS)
     bd <- as.data.frame(t(res))
     lv <- c("assumption only (zero to p90)", "+ HTTP Archive 2022 fill",
             "+ Wayback fill")
-    pl <- rbindlist(lapply(seq_len(nrow(bd)), function(i) data.table(
+    pl <- rbindlist(lapply(counts, function(i) data.table(
         measure = out[[1]][i], band = lv,
         lo = c(bd$zero[i], bd$ha_zero[i], bd$hawb_zero[i]),
         hi = c(bd$p90[i], bd$ha_p90[i], bd$hawb_p90[i]))))
     pl[, band := factor(band, levels = lv)]
-    pl[, measure := factor(measure, levels = rev(out[[1]]))]
+    pl[, measure := factor(measure, levels = rev(out[[1]][counts]))]
     g <- ggplot(pl, aes(y = measure, colour = band)) +
         geom_linerange(aes(xmin = lo, xmax = hi),
                        position = position_dodge(width = .55), linewidth = 2.4) +
@@ -947,7 +947,7 @@ build_coverage_bounds <- function(visits, bl, person, table_path, figure_path) {
         labs(x = "Mean exposure per visit", y = NULL) +
         theme_blacklight(grid = "x") +
         theme(legend.position = "bottom")
-    save_fig(g, figure_path, width = FIG_FULL_W, height = 3.2)
+    save_fig(g, figure_path, width = FIG_FULL_W, height = 2.2)
     invisible(out)
 }
 
@@ -1089,6 +1089,7 @@ emit_validity <- function(bl, person, visits, third_parties) {
     # Per-panelist scan coverage. The text reports this distribution to argue
     # the pooled coverage figure is not hiding panelists with almost none.
     cv <- as.data.frame(rates)$coverage
+    num("CovAdRatio", covered_ad_ratio(rates, person), "%.2f")
     num("CovMean",   100 * mean(cv))
     num("CovMedian", 100 * median(cv))
     num("CovSD",     100 * sd(cv))
@@ -1118,6 +1119,16 @@ emit_validity <- function(bl, person, visits, third_parties) {
 # fall behind the corpus again.
 IMPL_MEASURES <- c("ddg_join_ads", "third_party_cookies")
 SCENARIOS <- c("zero", "mean", "ha_mean", "hawb_mean")
+
+# Holding each person's ad count fixed, divide by scanned visits alone.
+# Keep the same panelists and give each the same weight under both denominators.
+covered_ad_ratio <- function(rates, person) {
+    age <- person$agegroup_lab[match(rates$caseid, person$caseid)]
+    keep <- age %in% c(OLD_GROUP, YOUNG_GROUP)
+    stopifnot(all(rates$coverage[keep] > 0))
+    rate <- rates$ddg_join_ads_zero[keep] / rates$coverage[keep]
+    mean(rate[age[keep] == OLD_GROUP]) / mean(rate[age[keep] == YOUNG_GROUP])
+}
 
 build_user_scenario_rates <- function(visits, bl, person) {
     f <- coverage_frame(visits, bl)

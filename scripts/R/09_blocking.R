@@ -172,6 +172,7 @@ build_residual_levels <- function(user, path) {
         }))
         surv <- 100 * mean(d[[sprintf("bl_%s_resid_%s_rate", m, HEADLINE_TIER)]],
                            na.rm = TRUE) / pub
+        if (m == "ddg_join_ads") num("SiteAdsRemoved", 100 - surv)
         label <- if (m == "third_party_cookies") "Third-Party Cookie Domains" else VAR_LABELS[m]
         c(label, fmt_measure(pub, m), cells, sprintf("%.1f", surv))
     })
@@ -214,7 +215,7 @@ build_residual_age_gap <- function(user, path) {
 # ---------------------------------------------------------------------------
 # A blocklist that removes 86% of ad-tracker exposure will move the age gap for
 # arithmetic reasons alone. The test asks whether a *random* set of third
-# parties removing the same amount moves it as far. Both arms block at the
+# parties removing a similar amount moves it as far. Both arms block at the
 # level of a third-party host -- the real list blocks a host if the tier stops
 # it on any site -- because holding the unit the same is what makes the
 # comparison fair. That is why the observed shifts here differ slightly from
@@ -225,8 +226,7 @@ build_residual_age_gap <- function(user, path) {
 # is a sum over domains and blocking only ever turns contributions off, so both
 # the removed fraction and the two group means are monotone step functions of
 # the cut. Evaluating them at *every* cut with one cumulative sum is exact,
-# gives the closest cut rather than a bisection's overshoot, and is fast enough
-# that no result depends on the draw count.
+# and gives the closest cut rather than a bisection's overshoot.
 
 placebo_inputs <- function(visits, user) {
     people <- as.character(user$caseid)
@@ -263,12 +263,15 @@ placebo_card <- function(sub, u, kind) {
         })
         matrix(m, ncol = 3, dimnames = NULL)
     }
-    univ <- sort(unique(sub$script_domain))
+    # A fixed host order makes seeded permutations independent of locale.
+    univ <- sort(unique(sub$script_domain), method = "radix")
     K <- length(univ)
-    step <- function(agg) {
-        lost <- matrix(0, K, 3)
-        lost[as.integer(rownames(agg)), ] <- agg
-        apply(lost, 2, cumsum)
+    remaining <- function(lost) {
+        # Sum the contributions lost AFTER cut k. Subtracting two totals can
+        # turn a true zero into a tiny positive value and hence a finite log.
+        out <- matrix(0, K, 3)
+        for (j in 1:3) out[, j] <- rev(cumsum(c(0, rev(lost[-1L, j]))))
+        out
     }
 
     if (kind == "count") {
@@ -276,8 +279,7 @@ placebo_card <- function(sub, u, kind) {
         cs <- cs[match(univ, rownames(cs)), , drop = FALSE]
         base <- colSums(cs)
         live <- function(perm) {
-            cum <- apply(cs[match(perm, univ), , drop = FALSE], 2, cumsum)
-            sweep(-cum, 2, base, "+")
+            remaining(cs[match(perm, univ), , drop = FALSE])
         }
     } else {
         du <- unique(dom)
@@ -289,14 +291,21 @@ placebo_card <- function(sub, u, kind) {
             dl <- integer(0)
             dl[dom[o]] <- p[o]
             agg <- rowsum(dw, dl[du])
-            sweep(-step(agg), 2, base, "+")
+            lost <- matrix(0, K, 3)
+            lost[as.integer(rownames(agg)), ] <- agg
+            remaining(lost)
         }
     }
     list(univ = univ, base = base, live = live)
 }
 
+log_age_ratio <- function(m) {
+    if (m[2] == 0 || m[3] == 0) return(NA_real_)
+    log(m[2]) - log(m[3])
+}
+
 build_blocking_placebo <- function(visits, user, path, reps = PLACEBO_DRAWS,
-                                   seed = BOOTSTRAP_SEED) {
+                                   seed = BOOTSTRAP_SEED, csv_path = NULL) {
     u <- placebo_inputs(visits, user)
     scr <- as.data.table(fread(FP_DOMAIN_SCRIPTS))
     pairs <- fread(FP_BLOCKED_PAIRS)
@@ -309,43 +318,51 @@ build_blocking_placebo <- function(visits, user, path, reps = PLACEBO_DRAWS,
         kind <- CARD_MEASURES[[card]][[2]]
         if (!measure %in% GAP_MEASURES) next
         sub <- scr[card_type == card]
-        univ <- sort(unique(sub$script_domain))
+        card_fn <- placebo_card(sub, u, kind)
+        univ <- card_fn$univ
 
         # The real list as one arm of the same machinery: put the blocked hosts
         # first in the "permutation" and cut at exactly how many are blocked.
         is_blk <- !is.na(blocked_real[univ]) & blocked_real[univ]
         real_perm <- c(univ[is_blk], univ[!is_blk])
-        card_fn <- placebo_card(sub, u, kind)
         nblk <- sum(is_blk)
         real <- if (nblk > 0) card_fn$live(real_perm)[nblk, ] else card_fn$base
-        rc <- card_fn
-
-        pre <- log(rc$base[2]) - log(rc$base[3])
-        observed <- log(real[2]) - log(real[3]) - pre
-        target <- 1 - real[1] / rc$base[1]
+        pre <- log_age_ratio(card_fn$base)
+        observed <- log_age_ratio(real) - pre
+        if (!is.finite(observed)) stop("Undefined observed age ratio for ", measure)
+        target <- 1 - real[1] / card_fn$base[1]
 
         set.seed(seed + match(measure, GAP_MEASURES))
-        shifts <- vapply(seq_len(reps), function(i) {
+        draws <- vapply(seq_len(reps), function(i) {
             lv <- card_fn$live(sample(univ))
-            removed <- c(0, 1 - lv[, 1] / rc$base[1])
+            removed <- c(0, 1 - lv[, 1] / card_fn$base[1])
             k <- which.min(abs(removed - target)) - 1L
-            m <- if (k == 0L) rc$base else lv[k, ]
-            log(m[2]) - log(m[3]) - pre
-        }, numeric(1))
+            m <- if (k == 0L) card_fn$base else lv[k, ]
+            c(removed = removed[k + 1L], shift = log_age_ratio(m) - pre)
+        }, numeric(2))
+        shifts <- draws["shift", ]
         shifts <- shifts[is.finite(shifts)]
+        if (!length(shifts)) stop("No defined placebo age ratios for ", measure)
 
         centre <- median(shifts)
         p <- (1 + sum(abs(shifts - centre) >= abs(observed - centre))) / (1 + length(shifts))
-        lab <- if (measure == "third_party_cookies") "Third-Party Cookies" else VAR_LABELS[measure]
-        rows[[length(rows) + 1]] <- c(
-            lab,
-            sprintf("%.1f\\%%", 100 * target),
-            sprintf("%+.3f", observed),
-            sprintf("%+.3f [%+.3f, %+.3f]", centre,
-                    quantile(shifts, .025), quantile(shifts, .975)),
-            sprintf("%.3f", p))
+        lab <- if (measure == "third_party_cookies") "Third-Party Cookie Domains" else VAR_LABELS[measure]
+        rows[[length(rows) + 1]] <- data.table(
+            measure = lab, measure_key = measure, ratio_after = real[2] / real[3],
+            observed_shift = observed, exposure_removed = target,
+            placebo_removed_mean = mean(draws["removed", ]),
+            placebo_removed_median = median(draws["removed", ]),
+            placebo_median = centre, placebo_lo = quantile(shifts, .025),
+            placebo_hi = quantile(shifts, .975), p_value = p,
+            n_draws = length(shifts), n_attempted = reps)
     }
-    out <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
+    results <- rbindlist(rows)
+    if (!is.null(csv_path)) fwrite(results, csv_path)
+    out <- results[, .(measure, sprintf("%.1f\\%%", 100 * exposure_removed),
+                       sprintf("%.1f\\%%", 100 * placebo_removed_median),
+                       sprintf("%.2f", ratio_after), sprintf("%+.3f", observed_shift),
+                       sprintf("%+.3f [%+.3f, %+.3f]", placebo_median, placebo_lo, placebo_hi),
+                       tex_num(n_draws), sprintf("%.3f", p_value))]
     write_tex(out, path)
     invisible(out)
 }
@@ -553,7 +570,8 @@ emit_blocking <- function(bl, person, visits) {
 
     build_residual_levels(user, file.path(TABLES_DIR, "residual_levels"))
     build_residual_age_gap(user, file.path(TABLES_DIR, "residual_age_gap"))
-    build_blocking_placebo(visits, user, file.path(TABLES_DIR, "blocking_placebo"))
+    build_blocking_placebo(visits, user, file.path(TABLES_DIR, "blocking_placebo"),
+                           csv_path = file.path(DATA_DIR, "blocking", "placebo.csv"))
     build_population_projection(user, file.path(TABLES_DIR, "population_projection"))
     build_allzero_sensitivity(resid, bl, visits, user,
                               file.path(TABLES_DIR, "allzero_sensitivity"))

@@ -31,15 +31,16 @@ for nine users in ten, and the top organization sees a median 58 percent of a
 person's visits.
 
 Blockers help, but unevenly. EasyList, EasyPrivacy and Disconnect together
-remove 76 percent of ad-tracker exposure and 70 percent of third-party-cookie
-exposure, and they narrow the unadjusted 65-plus gap from 1.90 to 1.26 times.
+remove 76 percent of ad-tracker exposure and 70 percent of exposure to
+third-party cookie domains, and they narrow the unadjusted 65-plus gap from 1.90 to 1.26 times.
 They leave 94 percent of canvas fingerprinting standing, which is what
 fingerprinting scripts are built for.
 
-Every estimate here is a floor. Visits to domains Blacklight could not reach
-count as tracker-free, so the true numbers are higher. We know the floor is real
-because re-auditing a random sample of unreachable domains finds more tracking
-on them, not less.
+Visits to domains Blacklight could not reach count as tracker-free. For fixed
+scans, that gives a lower bound on exposure counts. The gap between groups can
+move in either direction. Counting only visits to scanned sites in each
+person's denominator puts the unadjusted ad-tracker ratio at 1.83 instead
+of 1.90.
 
 ## Research design
 
@@ -70,8 +71,8 @@ scanned around January 2025, and scans completed for 54 percent of unique
 domains, covering 79 percent of visits. Rather than assume either problem away,
 we measured both against instruments that do not share Blacklight's failure
 modes: HTTP Archive's monthly crawls, Wayback Machine snapshots, and a re-audit
-of a coded random sample of the domains that failed. Both point the same way, so
-the published numbers understate exposure. Details under [Validity](#validity).
+of a coded random sample of the domains that failed. These checks suggest that the
+main estimates miss some exposure. Details under [Validity](#validity).
 
 **What this is not.** These are associations in an observational panel, not
 causal effects of age. Blacklight measures a domain at one point in time, not
@@ -144,13 +145,13 @@ built from a file Dataverse reports as restricted (2.0 GB,
 parquet holds the same content in 183 MB, and the pipeline reads four of its 27
 columns.
 
-HTTP Archive extraction is billed BigQuery. The extracts are committed and the
-query is not re-run.
+HTTP Archive extraction is billed BigQuery. The analysis reads local extracts
+without rerunning the query.
 
-Blocklist matching produces `data/blocking/blocked_pairs.csv` by matching 339,912
-domain-script pairs against pinned EasyList, EasyPrivacy and Disconnect rules
-with Python's `adblock`. R has no equivalent rule matcher, so the pairs are
-frozen alongside the lists they came from.
+The blocking analysis also needs `data/blocking/bl_domain_scripts.csv` and
+`data/blocking/blocked_pairs.csv`. These local files record 444,485 attributions
+across 339,912 distinct site-host pairs and the matches against pinned EasyList,
+EasyPrivacy and Disconnect rules. See [collection](scripts/collect/blocking/).
 
 ### Layout
 
@@ -204,17 +205,17 @@ between browsing and scanning, and the 54 percent domain scan rate. Full strand
 map in [`scripts/validity_strands.md`](scripts/validity_strands.md).
 
 **A. Timing.** On matched panel domains measured by the same instrument at both
-dates, visit-weighted ad-tracker prevalence moved from 98.1 to 95.2 percent
-between June 2022 and June 2025, and any known tracker barely moved, 99.9 to
-98.1. Recomputing user-level exposure under June-2022 against January-2025
+dates, visit-weighted desktop ad-tracker prevalence moved from 97.3 to 94.2
+percent between June 2022 and June 2025, and the prevalence of any known
+tracker from 99.2 to 97.1 percent. Recomputing user-level exposure under June-2022 against January-2025
 measurements shifts the means modestly while the cross-user ordering the
 demographic analyses depend on is strongly preserved. Three of the four measures
-are lower under 2025 measurement, so those scans understate June-2022 exposure;
-header-set cookies are the exception and read higher, on the domains HTTP
-Archive queried for cookies at both dates.
+are lower under 2025 measurement on the domains measured at both dates.
+Header-set cookies per visit are higher in January 2025 on the domains
+HTTP Archive queried for cookies at both dates.
 
 **B. Coverage.** The construction counts unscanned visits as zero tracking, so
-published rates are lower bounds by design. Replacing that assumption with
+mean rates are lower bounds for the given scans. Replacing that assumption with
 measurement narrows the ad-tracker interval from 5.19 to 10.83 down to 6.19 to
 8.04 per visit, against 5.19 published. June-2022 HTTP Archive request maps cover
 63.3 percent of the missing visit mass and Wayback another 2.4, each calibrated
@@ -256,14 +257,20 @@ those domains and recomputing every measure is arithmetic rather than
 simulation. Map in
 [`scripts/residual_exposure.md`](scripts/residual_exposure.md).
 
-Blocking removes 76 percent of ad-tracker and 70 percent of third-party-cookie
-exposure, and narrows the unadjusted 65-plus gap from 1.90 to 1.26 times on ad
-trackers. A placebo of random blocklists removing the same amount of exposure
-shows the narrowing is not merely arithmetic, *p* = .05 for ad trackers and
-*p* = .001 for cookies. Blocking barely touches canvas fingerprinting: 94 percent
-survives and the age coefficient does not move, which is the most robust result
-here. The apparent widening for session recording does not survive its own
-placebo, *p* = .18, so we do not report it as evidence of regressive protection.
+Checking each site and host pair separately removes 76.4 percent of ad-tracker
+exposure and 70.0 percent of exposure to third-party cookie domains. The
+unadjusted ad-tracker ratio falls from 1.90 to 1.26. Blocking barely touches
+canvas fingerprinting. About 94 percent survives.
+
+The placebo compares sets of hosts. A host blocked on any site is blocked
+everywhere. Under this rule, the lists remove 85.6 percent of ad-tracker
+exposure and the ratio falls to 1.19. The two-sided placebo *p* is .054 for
+ad trackers and .001 for third-party cookie domains. For session recording
+only 8,192 of the 10,000 draws leave positive exposure in both age groups.
+The apparent widening does not survive its placebo (*p* = .165). With only
+13 hosts, the median random list removes 93.6 percent of exposure against
+91.4 percent for the actual lists.
+
 Projected onto CPS 2022 margins, 217M US adults, interval 212 to 223, met a
 keylogging script in the month, and 192M, interval 185 to 198, would still have
 met one behind a blocker.
