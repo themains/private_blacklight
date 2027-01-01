@@ -279,10 +279,10 @@ met one behind a blocker.
 
 ## 🔗 Adjacent Repositories
 
-- [themains/bad_domains](https://github.com/themains/bad_domains) — Exposure to Malicious Websites
-- [themains/pwned_survey](https://github.com/themains/pwned_survey) — How Often Are Americans' Accounts Breached?
+- [themains/bad_domains](https://github.com/themains/bad_domains) — Replication materials for "Bad Domains: Exposure to Malicious Content Online" \(Information, Communication &amp; Society, 2026\)
+- [themains/pwned_survey](https://github.com/themains/pwned_survey) — Replication materials for "Pwned: The Risk of Exposure From Data Breaches" \(Proceedings of the 10th ACM Conference on Web Science, 2019\)
 - [themains/gov_privacy](https://github.com/themains/gov_privacy) — How common are third-party cookies, trackers, key loggers, etc. on government websites?
-- [themains/adult](https://github.com/themains/adult) — Consumption of Pornography Online Using Passively Observed Browsing Data
+- [themains/adult](https://github.com/themains/adult) — Replication materials for "Holier Than Thou? No Large Partisan Gaps in the Consumption of Pornography Online" \(Journal of Quantitative Description: Digital Media, 2024\)
 - [themains/domain_knowledge](https://github.com/themains/domain_knowledge) — Domain Knowledge: Learning with pydomains
 
 _Powered by [Adjacent](https://github.com/gojiplus/adjacent)_
