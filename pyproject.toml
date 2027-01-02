@@ -2,7 +2,7 @@
 name = "private-blacklight"
 version = "0.1.0"
 description = "Who is the most surveilled online? Browsing behaviour joined to Blacklight privacy audits."
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 
 # The analysis is R (scripts/R/, run by `make analysis`). Python remains for
 # data collection and for the one analysis step R cannot do: matching third
@@ -52,7 +52,7 @@ dev = [
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
